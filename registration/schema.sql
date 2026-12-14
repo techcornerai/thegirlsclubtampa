@@ -13,4 +13,13 @@ CREATE TABLE IF NOT EXISTS members (
  updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS members_created_at_idx ON members(created_at DESC);
+CREATE TABLE IF NOT EXISTS notification_outbox (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ member_id bigint NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+ kind text NOT NULL CHECK(kind IN ('owner','member')),
+ attempts integer NOT NULL DEFAULT 0,
+ next_attempt_at timestamptz NOT NULL DEFAULT now(),
+ sent_at timestamptz,
+ UNIQUE(member_id,kind)
+);
 COMMIT;
