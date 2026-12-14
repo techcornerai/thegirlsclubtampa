@@ -24,4 +24,11 @@ CREATE TABLE IF NOT EXISTS notification_outbox (
 );
 CREATE TABLE IF NOT EXISTS member_codes(member_id bigint PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE,challenge text NOT NULL,code_hash text NOT NULL,expires_at timestamptz NOT NULL,issued_at timestamptz NOT NULL DEFAULT now(),attempts integer NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS member_sessions(token_hash text PRIMARY KEY,member_id bigint NOT NULL REFERENCES members(id) ON DELETE CASCADE,expires_at timestamptz NOT NULL);
+ALTER TABLE members ADD COLUMN IF NOT EXISTS bio text NOT NULL DEFAULT '';
+ALTER TABLE members ADD COLUMN IF NOT EXISTS city text NOT NULL DEFAULT '';
+ALTER TABLE members ADD COLUMN IF NOT EXISTS interests text NOT NULL DEFAULT '';
+ALTER TABLE members ADD COLUMN IF NOT EXISTS personal_message text NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS member_photos(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,member_id bigint NOT NULL REFERENCES members(id) ON DELETE CASCADE,kind text NOT NULL CHECK(kind IN ('avatar','cover','gallery')),image bytea NOT NULL CHECK(octet_length(image)<=2097152),updated_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS member_photos_member_idx ON member_photos(member_id);
+CREATE UNIQUE INDEX IF NOT EXISTS member_photos_single_idx ON member_photos(member_id,kind) WHERE kind IN ('avatar','cover');
 COMMIT;
