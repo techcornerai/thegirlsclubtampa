@@ -22,4 +22,6 @@ CREATE TABLE IF NOT EXISTS notification_outbox (
  sent_at timestamptz,
  UNIQUE(member_id,kind)
 );
+CREATE TABLE IF NOT EXISTS member_codes(member_id bigint PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE,challenge text NOT NULL,code_hash text NOT NULL,expires_at timestamptz NOT NULL,issued_at timestamptz NOT NULL DEFAULT now(),attempts integer NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS member_sessions(token_hash text PRIMARY KEY,member_id bigint NOT NULL REFERENCES members(id) ON DELETE CASCADE,expires_at timestamptz NOT NULL);
 COMMIT;

@@ -23,6 +23,9 @@ REVOKE ALL ON DATABASE girlsclub FROM PUBLIC;
 SQL
   unset pw
 fi
+if ! grep -q "^GC_OTP_SECRET=" "$ENV"; then
+  (umask 077; printf "\nGC_OTP_SECRET=%s\n" "$(openssl rand -hex 32)" >> "$ENV")
+fi
 chmod 600 "$ENV"
 set -a
 source "$ENV"
@@ -72,6 +75,14 @@ python3 - "$CONF" <<'PY'
 from pathlib import Path
 import sys
 p=Path(sys.argv[1]);s=p.read_text()
+if '# girlsclub member routes' not in s:
+    target='location / {'
+    if s.count(target)!=1:sys.exit('Unexpected Nginx configuration; inspect manually')
+    s=s.replace(target,'''# girlsclub member routes
+    location = /community { proxy_pass http://127.0.0.1:3600; proxy_set_header X-Real-IP $remote_addr; access_log off; }
+    location = /community/ { return 308 /community; }
+    location ^~ /api/member/ { client_max_body_size 4k; proxy_read_timeout 90s; proxy_pass http://127.0.0.1:3600; proxy_set_header X-Real-IP $remote_addr; access_log off; }
+    '''+target,1)
 if '# girlsclub admin routes' not in s:
     target='location / {'
     if s.count(target)!=1:sys.exit('Unexpected Nginx configuration; inspect manually')
