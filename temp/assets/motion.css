@@ -1,0 +1,12 @@
+/* Motion is decorative; reduced-motion users receive the full static experience. */
+body{overflow-x:hidden;position:relative;isolation:isolate}
+body:before,body:after{content:"";position:fixed;width:55vw;height:55vw;border-radius:50%;pointer-events:none;z-index:-1;filter:blur(75px);opacity:.19;background:var(--accent);animation:ambient 15s ease-in-out infinite alternate}
+body:before{top:-22vw;right:-15vw}body:after{bottom:-25vw;left:-18vw;animation-delay:-7s}
+.hero{animation:arrive .9s cubic-bezier(.2,.7,.2,1) both}
+.hero>img{animation:arrive 1s .15s both}.eyebrow{animation:arrive .7s .25s both}h1{animation:arrive .85s .35s both} .hero>p,.hero>.cta{animation:arrive .8s .48s both}.values,.socials{animation:arrive .8s .65s both}
+.cta,.socials button,.chat-launch,.developer-credit{transition:transform .25s,box-shadow .25s,background .25s}
+.cta:hover,.socials button:hover,.developer-credit:hover{transform:translateY(-3px)}.cta:hover{box-shadow:0 8px 30px #0002}.chat-launch:hover{transform:translateY(-4px)}
+dialog[open]{animation:dialogIn .3s cubic-bezier(.2,.8,.2,1) both}dialog::backdrop{animation:fade .3s both}
+.chat-launch:after{content:"";position:absolute;inset:0;border:1px solid currentColor;border-radius:inherit;animation:ring 3s 2s infinite;pointer-events:none}
+@keyframes ambient{to{transform:translate(12vw,8vh) scale(1.2)}}@keyframes arrive{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}@keyframes dialogIn{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}@keyframes fade{from{opacity:0}to{opacity:1}}@keyframes ring{0%,100%{opacity:0;transform:scale(1)}30%{opacity:.4}75%{opacity:0;transform:scale(1.12)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
