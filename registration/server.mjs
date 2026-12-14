@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises';
 import pg from 'pg';
 import {validate} from './validation.mjs';
 import {startMailer} from './mail.mjs';
+import {admin} from './admin.mjs';
 const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,max:5,connectionTimeoutMillis:3000,statement_timeout:5000});
 const page=await readFile(new URL('./join.html',import.meta.url));
 const origin='https://thegirlsclubtampa.com';
@@ -13,6 +14,7 @@ function send(res,status,body,type='application/json; charset=utf-8'){res.writeH
 const json=(r,s,o)=>send(r,s,JSON.stringify(o));
 const server=http.createServer(async(req,res)=>{
  try{
+ if(await admin(req,res,pool,send,json))return;
  const path=new URL(req.url,'http://localhost').pathname;
  if(req.method==='GET'&&path==='/health'){await pool.query('SELECT 1');return json(res,200,{status:'ok'})}
  if(req.method==='GET'&&(path==='/join'||path==='/join/'))return send(res,200,page,'text/html; charset=utf-8');

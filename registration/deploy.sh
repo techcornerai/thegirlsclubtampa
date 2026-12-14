@@ -72,8 +72,16 @@ python3 - "$CONF" <<'PY'
 from pathlib import Path
 import sys
 p=Path(sys.argv[1]);s=p.read_text()
+if '# girlsclub admin routes' not in s:
+    target='location / {'
+    if s.count(target)!=1:sys.exit('Unexpected Nginx configuration; inspect manually')
+    s=s.replace(target,'''# girlsclub admin routes
+    location = /admin { proxy_pass http://127.0.0.1:3600; proxy_set_header X-Real-IP $remote_addr; access_log off; }
+    location = /admin/ { return 308 /admin; }
+    location ^~ /api/admin/ { client_max_body_size 4k; proxy_pass http://127.0.0.1:3600; proxy_set_header X-Real-IP $remote_addr; access_log off; }
+    '''+target,1)
 if '# girlsclub registration routes' in s:
-    print('Registration routes already present');sys.exit(0)
+    p.write_text(s);print('Registration routes already present');sys.exit(0)
 target='location / {'
 if s.count(target)!=1:sys.exit('Unexpected Nginx configuration; inspect manually')
 if 'location = /join' in s or 'location = /api/members/register' in s:sys.exit('Existing registration route; inspect manually')
