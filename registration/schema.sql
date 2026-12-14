@@ -1,0 +1,16 @@
+BEGIN;
+CREATE TABLE IF NOT EXISTS members (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ full_name text NOT NULL CHECK (char_length(full_name) BETWEEN 2 AND 120),
+ email text NOT NULL UNIQUE CHECK (email = lower(email) AND char_length(email) <= 254),
+ phone text NOT NULL CHECK (phone ~ '^\+[1-9][0-9]{7,14}$'),
+ status text NOT NULL DEFAULT 'pending_verification' CHECK (status IN ('pending_verification','active','disabled')),
+ email_verified_at timestamptz,
+ consent_at timestamptz NOT NULL DEFAULT now(),
+ consent_version text NOT NULL DEFAULT 'registration-v1',
+ source text NOT NULL DEFAULT 'community_migration',
+ created_at timestamptz NOT NULL DEFAULT now(),
+ updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS members_created_at_idx ON members(created_at DESC);
+COMMIT;
