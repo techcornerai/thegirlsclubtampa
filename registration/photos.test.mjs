@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import sharp from 'sharp';import {cleanPhoto} from './photos.mjs';
+test('large phone image is resized and normalized',async()=>{const input=await sharp({create:{width:4000,height:3000,channels:3,background:'#8c1049'}}).jpeg().toBuffer();const output=await cleanPhoto(input,'avatar');const m=await sharp(output).metadata();assert.equal(m.format,'jpeg');assert.equal(m.width,640);assert.equal(m.height,480);assert.equal(m.exif,undefined)});
+test('rejects non-image data',async()=>assert.rejects(cleanPhoto(Buffer.from('not an image'),'avatar')));
+test('transparent PNG becomes JPEG',async()=>{const input=await sharp({create:{width:100,height:100,channels:4,background:'#00000000'}}).png().toBuffer();assert.equal((await sharp(await cleanPhoto(input,'gallery')).metadata()).format,'jpeg')});

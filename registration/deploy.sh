@@ -75,11 +75,13 @@ python3 - "$CONF" <<'PY'
 from pathlib import Path
 import sys
 p=Path(sys.argv[1]);s=p.read_text()
+# Upgrade the existing exact-match upload route as well as fresh installs.
+s=s.replace('location = /api/member/photo { client_max_body_size 5m;', 'location = /api/member/photo { client_max_body_size 12m;')
 if '# girlsclub photo route' not in s:
     target='location / {'
     if s.count(target)!=1:sys.exit('Unexpected Nginx configuration; inspect manually')
     s=s.replace(target,'''# girlsclub photo route
-    location = /api/member/photo { client_max_body_size 5m; proxy_read_timeout 60s; proxy_pass http://127.0.0.1:3600; proxy_set_header X-Real-IP $remote_addr; access_log off; }
+    location = /api/member/photo { client_max_body_size 12m; proxy_read_timeout 60s; proxy_pass http://127.0.0.1:3600; proxy_set_header X-Real-IP $remote_addr; access_log off; }
     '''+target,1)
 if '# girlsclub member routes' not in s:
     target='location / {'

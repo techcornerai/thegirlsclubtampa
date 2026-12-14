@@ -69,11 +69,11 @@ export async function member(req,res,pool,send,json){
  if(!['avatar','cover','gallery','remove'].includes(kind))return reply(400,{});
  if(kind==='remove'){if(!/^\d{1,18}$/.test(id))return reply(400,{});await pool.query('DELETE FROM member_photos WHERE id=$1 AND member_id=$2',[id,user.id]);return reply(200,{ok:true})}
  if(!/^application\/octet-stream(?:;|$)/i.test(req.headers['content-type']||''))return reply(415,{});
- let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>5*1024*1024)return reply(413,{});chunks.push(chunk)}
+ let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>12*1024*1024)return reply(413,{});chunks.push(chunk)}
  let jpeg;try{jpeg=await cleanPhoto(Buffer.concat(chunks),kind)}catch{return reply(400,{error:'Invalid image'})}
  const c=await pool.connect();try{await c.query('BEGIN');const locked=await c.query("SELECT id FROM members WHERE id=$1 AND "+guard+" FOR UPDATE",[user.id,sessionHash]);if(!locked.rowCount){await c.query('ROLLBACK');return reply(401,{})}
  if(kind==='gallery'){const count=await c.query("SELECT count(*)::int AS n FROM member_photos WHERE member_id=$1 AND kind='gallery'",[user.id]);if(count.rows[0].n>=9){await c.query('ROLLBACK');return reply(409,{error:'Gallery full'})}}else await c.query('DELETE FROM member_photos WHERE member_id=$1 AND kind=$2',[user.id,kind]);
- await c.query('INSERT INTO member_photos(member_id,kind,image) VALUES($1,$2,$3)',[user.id,kind,jpeg]);await c.query('COMMIT');return reply(200,{ok:true})
+ const saved=await c.query('INSERT INTO member_photos(member_id,kind,image) VALUES($1,$2,$3) RETURNING id,kind,updated_at',[user.id,kind,jpeg]);await c.query('COMMIT');return reply(200,{ok:true,photo:saved.rows[0]})
  }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}
  }
  }
