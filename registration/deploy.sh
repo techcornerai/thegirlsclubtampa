@@ -32,7 +32,12 @@ unset DATABASE_URL
 cd "$APP/registration"
 npm install --omit=dev --no-audit --no-fund --ignore-scripts
 npm test
-NODE=$(command -v node)
+NODE=/opt/runtime/girlsclub/bin/node
+if [[ ! -x "$NODE" ]]; then
+  install -d -m 755 "$(dirname "$NODE")"
+  install -m 755 "$(readlink -f "$(command -v node)")" "$NODE"
+fi
+runuser -u girlsclub -- "$NODE" --version
 runuser -u girlsclub -- test -r "$APP/registration/server.mjs"
 if [[ -f "$UNIT" ]] && ! grep -q 'Girls Club registration service' "$UNIT"; then echo 'Unrecognized service exists; stopping'; exit 1; fi
 cat > "$UNIT" <<EOF
