@@ -1,5 +1,7 @@
 import {readFile} from 'node:fs/promises';
 import {createHash,timingSafeEqual,randomBytes,scryptSync} from 'node:crypto';
+import {validate} from './validation.mjs';
+import {eventInput,eventSelect,validId} from './events.mjs';
 const page=await readFile(new URL('./admin.html',import.meta.url));
 const sessions=new Map(),failures=new Map();
 const digest=v=>createHash('sha256').update(v).digest();
@@ -33,6 +35,39 @@ export async function admin(req,res,pool,send,json){
  const where="WHERE ($1='' OR strpos(lower(full_name),lower($1))>0 OR strpos(lower(email),lower($1))>0 OR strpos(phone,$1)>0) AND ($2='' OR status=$2)";
  const [members,counts,mail,total]=await Promise.all([pool.query("SELECT id,full_name,email,phone,status,created_at FROM members "+where+" ORDER BY id DESC LIMIT 50 OFFSET $3",[q,status,offset]),pool.query("SELECT status,count(*)::int AS count FROM members GROUP BY status"),pool.query("SELECT count(*) FILTER(WHERE sent_at IS NOT NULL)::int AS sent,count(*) FILTER(WHERE sent_at IS NULL AND attempts<8)::int AS queued,count(*) FILTER(WHERE sent_at IS NULL AND attempts>=8)::int AS failed FROM notification_outbox"),pool.query("SELECT count(*)::int AS count FROM members "+where,[q,status])]);reply(200,{members:members.rows,counts:counts.rows,mail:mail.rows[0],total:total.rows[0].count});return true
  }
+ if(p==='/api/admin/profile'&&req.method==='GET'){
+ const id=url.searchParams.get('id');if(!validId(id)){reply(400,{});return true}
+ const r=await pool.query('SELECT id,full_name,email,phone,status,email_verified_at,city,bio,interests,personal_message,created_at FROM members WHERE id=$1',[id]);if(!r.rowCount){reply(404,{});return true}
+ const photos=await pool.query('SELECT id,kind FROM member_photos WHERE member_id=$1 ORDER BY id',[id]);reply(200,{...r.rows[0],photos:photos.rows});return true
+ }
+ if(p==='/api/admin/photo'&&req.method==='GET'){const id=url.searchParams.get('id');if(!validId(id)){reply(400,{});return true}const r=await pool.query('SELECT image FROM member_photos WHERE id=$1',[id]);if(!r.rowCount){reply(404,{});return true}send(res,200,r.rows[0].image,'image/jpeg');return true}
+ if(p==='/api/admin/status'&&req.method==='POST'){
+ let b;try{b=await body(req)}catch{reply(400,{});return true}
+ if(!validId(b?.id)||!['active','disabled'].includes(b.status)){reply(400,{});return true}
+ // Disable authentication immediately; remove codes and sessions in the same transaction.
+ const c=await pool.connect();try{await c.query('BEGIN');
+ const r=await c.query("UPDATE members SET status=$2,updated_at=now() WHERE id=$1 RETURNING id",[b.id,b.status]);
+ if(b.status==='disabled'&&r.rowCount){await c.query('DELETE FROM member_sessions WHERE member_id=$1',[b.id]);await c.query('DELETE FROM member_codes WHERE member_id=$1',[b.id])}
+ await c.query('COMMIT');reply(r.rowCount?200:404,{ok:!!r.rowCount})
+ }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}return true
+ }
+ if(p==='/api/admin/add'&&req.method==='POST'){
+ let b;try{b=await body(req)}catch{reply(400,{});return true}const v=validate(b);if(!v){reply(400,{});return true}
+ const r=await pool.query("INSERT INTO members(full_name,email,phone,source,consent_version) VALUES($1,$2,$3,'admin_manual','admin-confirmed-v1') ON CONFLICT(email) DO NOTHING RETURNING id",[v.name,v.email,v.phone]);reply(r.rowCount?201:409,{ok:!!r.rowCount});return true
+ }
+ if(p==='/api/admin/delete'&&req.method==='POST'){
+ let b;try{b=await body(req)}catch{reply(400,{});return true}if(!validId(b?.id)||b.confirm!=='ELIMINAR'){reply(400,{});return true}
+ const r=await pool.query("DELETE FROM members WHERE id=$1 AND status='disabled' RETURNING id",[b.id]);reply(r.rowCount?200:409,{ok:!!r.rowCount});return true
+ }
+ if(p==='/api/admin/events'&&req.method==='GET'){const r=await pool.query(eventSelect+" ORDER BY event_date DESC,event_time DESC,id DESC LIMIT 500");reply(200,{events:r.rows});return true}
+ if(p==='/api/admin/events'&&req.method==='POST'){
+ let b;try{b=await body(req)}catch{reply(400,{});return true}const v=eventInput(b);if(!v){reply(400,{});return true}
+ const args=[v.title,v.date,v.time,v.location,v.description];let r;
+ if(b.id!==undefined&&b.id!==''){if(!validId(b.id)){reply(400,{});return true}r=await pool.query('UPDATE community_events SET title=$1,event_date=$2,event_time=$3,location=$4,description=$5 WHERE id=$6 RETURNING id',[...args,b.id])}
+ else r=await pool.query('INSERT INTO community_events(title,event_date,event_time,location,description) VALUES($1,$2,$3,$4,$5) RETURNING id',args);
+ reply(r.rowCount?200:404,{ok:!!r.rowCount});return true
+ }
+ if(p==='/api/admin/events/delete'&&req.method==='POST'){let b;try{b=await body(req)}catch{reply(400,{});return true}if(!validId(b?.id)){reply(400,{});return true}const r=await pool.query('DELETE FROM community_events WHERE id=$1 RETURNING id',[b.id]);reply(r.rowCount?200:404,{ok:!!r.rowCount});return true}
  if(p==='/api/admin/export'&&req.method==='GET'){const {rows}=await pool.query('SELECT id,full_name,email,phone,status,created_at FROM members ORDER BY id DESC LIMIT 100000');res.setHeader('Content-Disposition','attachment; filename="girlsclub-members.csv"');send(res,200,'\uFEFF'+['id,full_name,email,phone,status,created_at',...rows.map(r=>[r.id,r.full_name,r.email,r.phone,r.status,r.created_at.toISOString()].map(csvCell).join(','))].join('\r\n'),'text/csv; charset=utf-8');return true}
  reply(404,{error:'Not found'});return true
 }

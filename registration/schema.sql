@@ -31,4 +31,13 @@ ALTER TABLE members ADD COLUMN IF NOT EXISTS personal_message text NOT NULL DEFA
 CREATE TABLE IF NOT EXISTS member_photos(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,member_id bigint NOT NULL REFERENCES members(id) ON DELETE CASCADE,kind text NOT NULL CHECK(kind IN ('avatar','cover','gallery')),image bytea NOT NULL CHECK(octet_length(image)<=2097152),updated_at timestamptz NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS member_photos_member_idx ON member_photos(member_id);
 CREATE UNIQUE INDEX IF NOT EXISTS member_photos_single_idx ON member_photos(member_id,kind) WHERE kind IN ('avatar','cover');
+CREATE TABLE IF NOT EXISTS community_events (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ title text NOT NULL CHECK(char_length(title) BETWEEN 2 AND 120),
+ event_date date NOT NULL, event_time time NOT NULL,
+ location text NOT NULL CHECK(char_length(location) BETWEEN 1 AND 180),
+ description text NOT NULL DEFAULT '' CHECK(char_length(description)<=800),
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS community_events_date_idx ON community_events(event_date,event_time);
 COMMIT;
