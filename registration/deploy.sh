@@ -99,6 +99,13 @@ if '# girlsclub admin routes' not in s:
     location = /admin/ { return 308 /admin; }
     location ^~ /api/admin/ { client_max_body_size 4k; proxy_pass http://127.0.0.1:3600; proxy_set_header X-Real-IP $remote_addr; access_log off; }
     '''+target,1)
+if '# girlsclub public event routes' not in s:
+    target='location / {'
+    if s.count(target)!=1:sys.exit('Unexpected Nginx configuration; inspect manually')
+    s=s.replace(target,'''# girlsclub public event routes
+    location ^~ /events/ { proxy_pass http://127.0.0.1:3600; access_log off; }
+    location = /api/admin/event-cover { client_max_body_size 12m; proxy_read_timeout 60s; proxy_pass http://127.0.0.1:3600; access_log off; }
+    '''+target,1)
 if '# girlsclub registration routes' in s:
     p.write_text(s);print('Registration routes already present');sys.exit(0)
 target='location / {'

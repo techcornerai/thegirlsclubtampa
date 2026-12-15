@@ -1,7 +1,8 @@
 import {readFile} from 'node:fs/promises';
 import {createHash,timingSafeEqual,randomBytes,scryptSync} from 'node:crypto';
 import {validate} from './validation.mjs';
-import {eventInput,eventSelect,validId} from './events.mjs';
+import {eventInput,eventOptions,eventSelect,validId} from './events.mjs';
+import {cleanPhoto} from './photos.mjs';
 const page=await readFile(new URL('./admin.html',import.meta.url));
 const sessions=new Map(),failures=new Map();
 const digest=v=>createHash('sha256').update(v).digest();
@@ -17,7 +18,7 @@ export async function admin(req,res,pool,send,json){
  if(p!=='/admin'&&p!=='/admin/'&&!p.startsWith('/api/admin/'))return false;
  const reply=(s,o)=>json(res,s,o);
  if(p==='/admin'||p==='/admin/'){if(req.method!=='GET')reply(405,{error:'Method not allowed'});else send(res,200,page,'text/html; charset=utf-8');return true}
- if(req.method==='POST'&&(!['https://thegirlsclubtampa.com','https://www.thegirlsclubtampa.com'].includes(req.headers.origin)||!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))){reply(403,{error:'Forbidden'});return true}
+ if(req.method==='POST'&&(!['https://thegirlsclubtampa.com','https://www.thegirlsclubtampa.com'].includes(req.headers.origin)||!(p==='/api/admin/event-cover'?/^application\/octet-stream(?:;|$)/i:/^application\/json(?:;|$)/i).test(req.headers['content-type']||''))){reply(403,{error:'Forbidden'});return true}
  if(p==='/api/admin/login'&&req.method==='POST'){
  const ip=req.headers['x-real-ip']||req.socket.remoteAddress,n=Date.now();let v=failures.get(ip);if(!v||v.until<n){if(failures.size>=10000){reply(429,{error:'Try later'});return true}v={count:0,until:n+900000};failures.set(ip,v)}
  if(++v.count>5){reply(429,{error:'Try later'});return true}
@@ -61,11 +62,16 @@ export async function admin(req,res,pool,send,json){
  }
  if(p==='/api/admin/events'&&req.method==='GET'){const r=await pool.query(eventSelect+" ORDER BY event_date DESC,event_time DESC,id DESC LIMIT 500");reply(200,{events:r.rows});return true}
  if(p==='/api/admin/events'&&req.method==='POST'){
- let b;try{b=await body(req)}catch{reply(400,{});return true}const v=eventInput(b);if(!v){reply(400,{});return true}
- const args=[v.title,v.date,v.time,v.location,v.description];let r;
- if(b.id!==undefined&&b.id!==''){if(!validId(b.id)){reply(400,{});return true}r=await pool.query('UPDATE community_events SET title=$1,event_date=$2,event_time=$3,location=$4,description=$5 WHERE id=$6 RETURNING id',[...args,b.id])}
- else r=await pool.query('INSERT INTO community_events(title,event_date,event_time,location,description) VALUES($1,$2,$3,$4,$5) RETURNING id',args);
- reply(r.rowCount?200:404,{ok:!!r.rowCount});return true
+ let b;try{b=await body(req)}catch{reply(400,{});return true}const v=eventInput(b),o=eventOptions(b);if(!v||!o){reply(400,{});return true}
+ const args=[v.title,v.date,v.time,v.location,v.description,o.category,o.visibility,o.published,o.capacity];let r;
+ if(b.id!==undefined&&b.id!==''){if(!validId(b.id)){reply(400,{});return true}r=await pool.query('UPDATE community_events SET title=$1,event_date=$2,event_time=$3,location=$4,description=$5,category=$6,visibility=$7,published=$8,capacity=$9 WHERE id=$10 RETURNING id',[...args,b.id])}
+ else r=await pool.query('INSERT INTO community_events(title,event_date,event_time,location,description,category,visibility,published,capacity) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id',args);
+ reply(r.rowCount?200:404,{ok:!!r.rowCount,id:r.rows[0]?.id});return true
+ }
+ if(p==='/api/admin/event-cover'){
+ const id=url.searchParams.get('id');if(!validId(id)){reply(400,{});return true}
+ if(req.method==='GET'){const r=await pool.query('SELECT cover FROM community_events WHERE id=$1',[id]);if(!r.rows[0]?.cover){reply(404,{});return true}send(res,200,r.rows[0].cover,'image/jpeg');return true}
+ if(req.method==='POST'){let size=0;const chunks=[];for await(const c of req){size+=c.length;if(size>12*1024*1024){reply(413,{});return true}chunks.push(c)}let cover;try{cover=await cleanPhoto(Buffer.concat(chunks),'cover')}catch{reply(400,{error:'Invalid image'});return true}const r=await pool.query('UPDATE community_events SET cover=$2 WHERE id=$1',[id,cover]);reply(r.rowCount?200:404,{ok:!!r.rowCount});return true}
  }
  if(p==='/api/admin/events/delete'&&req.method==='POST'){let b;try{b=await body(req)}catch{reply(400,{});return true}if(!validId(b?.id)){reply(400,{});return true}const r=await pool.query('DELETE FROM community_events WHERE id=$1 RETURNING id',[b.id]);reply(r.rowCount?200:404,{ok:!!r.rowCount});return true}
  if(p==='/api/admin/export'&&req.method==='GET'){const {rows}=await pool.query('SELECT id,full_name,email,phone,status,created_at FROM members ORDER BY id DESC LIMIT 100000');res.setHeader('Content-Disposition','attachment; filename="girlsclub-members.csv"');send(res,200,'\uFEFF'+['id,full_name,email,phone,status,created_at',...rows.map(r=>[r.id,r.full_name,r.email,r.phone,r.status,r.created_at.toISOString()].map(csvCell).join(','))].join('\r\n'),'text/csv; charset=utf-8');return true}

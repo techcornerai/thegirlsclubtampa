@@ -40,4 +40,9 @@ CREATE TABLE IF NOT EXISTS community_events (
  created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS community_events_date_idx ON community_events(event_date,event_time);
+ALTER TABLE community_events ADD COLUMN IF NOT EXISTS category text NOT NULL DEFAULT 'Other' CHECK(category IN ('Brunch','Social','Wellness','Workshop','Outdoor','Other'));
+ALTER TABLE community_events ADD COLUMN IF NOT EXISTS visibility text NOT NULL DEFAULT 'private' CHECK(visibility IN ('private','public'));
+ALTER TABLE community_events ADD COLUMN IF NOT EXISTS published boolean NOT NULL DEFAULT true;
+ALTER TABLE community_events ADD COLUMN IF NOT EXISTS cover bytea CHECK(octet_length(cover)<=2097152);
+ALTER TABLE community_events ADD COLUMN IF NOT EXISTS capacity integer CHECK(capacity BETWEEN 1 AND 10000);
 COMMIT;
