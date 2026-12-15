@@ -91,6 +91,13 @@ if '# girlsclub member routes' not in s:
     location = /community/ { return 308 /community; }
     location ^~ /api/member/ { client_max_body_size 4k; proxy_read_timeout 90s; proxy_pass http://127.0.0.1:3600; proxy_set_header X-Real-IP $remote_addr; access_log off; }
     '''+target,1)
+if '# girlsclub login route' not in s:
+    target='location / {'
+    if s.count(target)!=1:sys.exit('Unexpected Nginx configuration; inspect manually')
+    s=s.replace(target,'''# girlsclub login route
+    location = /iniciar-sesion { proxy_pass http://127.0.0.1:3600; proxy_set_header X-Real-IP $remote_addr; access_log off; }
+    location = /iniciar-sesion/ { return 308 /iniciar-sesion; }
+    '''+target,1)
 if '# girlsclub admin routes' not in s:
     target='location / {'
     if s.count(target)!=1:sys.exit('Unexpected Nginx configuration; inspect manually')

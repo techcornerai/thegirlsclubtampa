@@ -14,9 +14,9 @@ async function read(req){let size=0;const chunks=[];for await(const c of req){si
 async function sendPin(email,pin){const t=transport();try{await t.sendMail({from:{name:'The Girls Club Tampa',address:process.env.MAIL_FROM},to:email,subject:'The Girls Club Tampa | Tu código de acceso',text:'Tu código de acceso / Your login code: '+pin+'\nVálido por 10 minutos. Do not share this code.',html:'<div style="background:#f3e7eb;color:#51132f;padding:30px;font-family:Arial"><div style="background:#faf6f2;padding:25px;border-top:6px solid #8c1049;border-radius:12px"><h1 style="font-family:Georgia">The Girls Club Tampa</h1><p>Tu código de acceso / Your login code</p><p style="font-size:36px;letter-spacing:8px;color:#8c1049">'+pin+'</p><p>Válido por 10 minutos. Expires in 10 minutes. No compartas este código.</p></div></div>'})}finally{t.close()}}
 export async function member(req,res,pool,send,json){
  const p=new URL(req.url,'http://localhost').pathname;
- if(!['/community','/community/','/api/member/code','/api/member/verify','/api/member/me','/api/member/logout','/api/member/profile','/api/member/photo','/api/member/events','/api/member/event-cover'].includes(p))return false;
+ if(!['/community','/community/','/iniciar-sesion','/iniciar-sesion/','/api/member/code','/api/member/verify','/api/member/me','/api/member/logout','/api/member/profile','/api/member/photo','/api/member/events','/api/member/event-cover'].includes(p))return false;
  const reply=(status,data)=>{json(res,status,data);return true};
- if(p==='/community'||p==='/community/'){if(req.method!=='GET')return reply(405,{});send(res,200,page,'text/html; charset=utf-8');return true}
+ if(['/community','/community/','/iniciar-sesion','/iniciar-sesion/'].includes(p)){if(req.method!=='GET')return reply(405,{});send(res,200,page,'text/html; charset=utf-8');return true}
  if(req.method==='POST'&&(!['https://thegirlsclubtampa.com','https://www.thegirlsclubtampa.com'].includes(req.headers.origin)||!(p==='/api/member/photo'?/^application\/(?:octet-stream|json)(?:;|$)/i:/^application\/json(?:;|$)/i).test(req.headers['content-type']||'')))return reply(403,{});
  const ip=req.headers['x-real-ip']||req.socket.remoteAddress;
  if(p==='/api/member/code'&&req.method==='POST'){
